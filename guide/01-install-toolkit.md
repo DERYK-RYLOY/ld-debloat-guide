@@ -25,7 +25,7 @@ Copy-Item '.\scripts\verify-debloat.ps1'  'C:\LDPlayer\verify-debloat.ps1' -Forc
 Copy-Item '.\scripts\verify-android.ps1'  'C:\LDPlayer\verify-android.ps1' -Force
 ```
 
-Run this from the repository root (where `scripts\` lives). Overwriting an older copy is expected and safe.
+Run this from the repository root (where `scripts\` lives). Overwriting an older copy is expected and safe. The 1.1.0 scripts are field-verified on 9.5.48.0; re-copy after every guide update.
 
 ## Syntax-check before first run
 

@@ -12,6 +12,7 @@ Sources and destinations for every item the toolkit moves. All moves are into `C
 | `dnrepairer.exe` | Built-in repair tool — recovery path | `LDPlayer9\` |
 | `LDPlayer_<build>.exe` | Offline installer payload (~800 MB) — recovery path | `LDPlayer9\` |
 | `upload\` | Huawei OBS crash SDK | `upload\` |
+| `launcherskin\*` except `default_*` | Promo launcher skins | `launcher-skins\` |
 | `ldmutiplayer\bugreport.exe` | Second reporter | `ldmutiplayer\` |
 
 ## User data
@@ -25,11 +26,20 @@ Sources and destinations for every item the toolkit moves. All moves are into `C
 | ad payloads | `%APPDATA%\XuanZhi9\cache\` | `adcache\` |
 | `dir_*.dir`, `package_configs_1005*` | `LDPlayer9\vms\recommendConfigs\` | `recommendConfigs\` |
 
+## Android guest
+
+| Item | Location | Action |
+|---|---|---|
+| Third-party apps (for example `nvc.*`, `com.spaceship.screen.textcopy`) | guest `data.vmdk` | never disabled; inventory only (`-ListThirdParty`) |
+| `com.ldmnq.launcher3`, `com.android.ld.appstore`, printspooler, photo dreams | guest `data.vmdk` | `pm disable-user` |
+| `com.android.coreservice` | guest system priv-app | left enabled (host integration + installer) |
+
 ## Deliberately preserved
 
 | Item | Reason |
 |---|---|
 | `vms\recommendConfigs\dynamic-key.xml` | Smart-keymap data |
+| `GEternal\` | On LD9 9.5.48.0 it contains a `.record` keymap, not a promo skin |
 | `vms\config\leidian0.config` | Instance identity (IMEI, model, shared folders) |
 | `vms\leidian0\leidian.vbox` | VM definition; edited only via CPU/RAM steps |
 | `system.vmdk`, `data.vmdk` | Guest disks |

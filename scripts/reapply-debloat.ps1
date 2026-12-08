@@ -1,9 +1,19 @@
 # reapply-debloat.ps1 - Re-applies the LDPlayer debloat. Safe to run any number of times.
+# v1.1.0 - field pass on LDPlayer 9.5.48.0.
+#   Firewall rules are pre-seeded before vaulting, promo launcher skins are swept,
+#   and modern Lawnchair packaging is handled by android-refresh.ps1.
 # Works for any LDPlayer version installed at the usual locations. Self-elevates to admin.
 # Everything it moves goes into C:\LDPlayer\vault. Nothing is deleted.
 # If auto-detection fails, set $LD_ROOT by hand (the folder that contains ldconsole.exe).
-# -Silent : log to file only (used by the logon scheduled task).
-param([switch]$Silent)
+# -Silent          : log to file only (used by the logon scheduled task).
+# -Instance N      : instance index for the CPU pin (default 0).
+# -KeepPromoSkins  : skip the launcher-skin sweep.
+param(
+  [switch]$Silent,
+  [int]$Instance = 0,
+  [switch]$KeepPromoSkins
+)
+
 $LD_ROOT = $null
 foreach ($candidate in @('C:\LDPlayer\LDPlayer9','C:\LDPlayer\LDPlayer12','C:\LDPlayer\LDPlayer5','C:\LDPlayer\LDPlayer4','C:\LDPlayer\LDPlayer9x')) {
   if (Test-Path "$candidate\ldconsole.exe") { $LD_ROOT = $candidate; break }
@@ -29,11 +39,38 @@ $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 $p  = New-Object Security.Principal.WindowsPrincipal($id)
 if (-not $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Log 'not elevated; relaunching as administrator...'
-  Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+  $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+  if ($Silent) { $argList += ' -Silent' }
+  if ($Instance -ne 0) { $argList += " -Instance $Instance" }
+  if ($KeepPromoSkins) { $argList += ' -KeepPromoSkins' }
+  Start-Process powershell.exe -Verb RunAs -ArgumentList $argList
   exit
 }
 
-Log '=== reapply-debloat start ==='
+Log '=== reapply-debloat start (v1.1.0) ==='
+
+# --- 0) egress rules: PRE-SEEDED before vaulting ---
+# Rules are created even when the target file is absent. A later update that
+# restores a bloat binary is therefore fenced before the next sweep runs.
+$rules = [ordered]@{
+  'LDPlayerBlock-ldplayerpartner'   = "$LD_ROOT\ldplayerpartner.exe"
+  'LDPlayerBlock-ldplayerpartner2'  = "$LD_ROOT\ldplayerpartner2.exe"
+  'LDPlayerBlock-dnrepairer'        = "$LD_ROOT\dnrepairer.exe"
+  'LDPlayerBlock-bugreport'         = "$LD_ROOT\bugreport.exe"
+  'LDPlayerBlock-ldplayerserviceEN' = "$LD_ROOT\ldplayerserviceEN.exe"
+  'LDPlayerBlock-ldupload'          = "$LD_ROOT\upload\ldupload.exe"
+}
+if ($LD_PACKAGE) { $rules['LDPlayerBlock-bugreport-manager'] = "$LD_PACKAGE\bugreport.exe" }
+foreach ($name in $rules.Keys) {
+  if (-not (Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)) {
+    try {
+      New-NetFirewallRule -DisplayName $name -Direction Outbound -Action Block -Program $rules[$name] -Profile Any -Enabled True | Out-Null
+      Log "firewall rule pre-seeded: $name"
+    } catch {
+      Log "firewall rule $name failed: $($_.Exception.Message)"
+    }
+  }
+}
 
 # --- 1) vault restored bloat ---
 $vault = Join-Path 'C:\LDPlayer\vault' ("after-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -93,6 +130,25 @@ if (Test-Path $rec) {
   }
 }
 
+# --- 1e) promotional launcher skins re-vaulted (default_* kept) ---
+if (-not $KeepPromoSkins) {
+  $skins = Join-Path $LD_ROOT 'launcherskin'
+  if (Test-Path $skins) {
+    Get-ChildItem $skins -File -Force -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -notmatch '^default_' } |
+      ForEach-Object {
+        $dest = Join-Path $vault 'launcher-skins'
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        try {
+          Move-Item $_.FullName (Join-Path $dest $_.Name) -Force
+          Log "vaulted: $($_.FullName)"
+        } catch {
+          Log "skin in use, skipped: $($_.Name)"
+        }
+      }
+  }
+}
+
 # --- 2) purge + re-seal ad cache ---
 $cache = $null
 foreach ($cand in @("$env:APPDATA\XuanZhi9\cache","$env:APPDATA\XuanZhi\cache","$env:APPDATA\Letu\cache")) {
@@ -126,10 +182,12 @@ if (Test-Path $cfgPath) {
   } catch { Log "leidians.config patch failed: $($_.Exception.Message)" }
 } else { Log 'leidians.config not found - skipping config pins' }
 
-# --- 4) CPU back to 3 via official CLI ---
+# --- 4) CPU back to the reference profile via official CLI ---
+$TargetCpu = 3
 $ldconsole = "$LD_ROOT\ldconsole.exe"
 if (Test-Path $ldconsole) {
-  & $ldconsole modify --index 0 --cpu 3 2>&1 | Out-String | ForEach-Object { Log "ldconsole: $_" }
+  & $ldconsole modify --index $Instance --cpu $TargetCpu 2>&1 | Out-String | ForEach-Object { Log "ldconsole: $_" }
+  Log "cpu pinned: instance $Instance -> $TargetCpu vCPU"
 }
 
 # --- 5) telemetry/ad service disabled ---
@@ -162,30 +220,11 @@ if ($hostsRaw -notmatch 'LDPlayer-Debloat-Block-Begin') {
 # LDPlayer-Debloat-Block-End
 '@
   [System.IO.File]::AppendAllText($hostsPath, $block, (New-Object System.Text.ASCIIEncoding))
-  Log 'hosts block applied'
+  ipconfig /flushdns 2>&1 | Out-Null
+  Log 'hosts block applied + dns cache flushed'
 } else { Log 'hosts block already present' }
 
-# --- 7) firewall rules (only for files that actually exist) ---
-$rules = @{
-  'LDPlayerBlock-ldplayerpartner'   = "$LD_ROOT\ldplayerpartner.exe"
-  'LDPlayerBlock-ldplayerpartner2'  = "$LD_ROOT\ldplayerpartner2.exe"
-  'LDPlayerBlock-dnrepairer'        = "$LD_ROOT\dnrepairer.exe"
-  'LDPlayerBlock-bugreport'         = "$LD_ROOT\bugreport.exe"
-  'LDPlayerBlock-ldplayerserviceEN' = "$LD_ROOT\ldplayerserviceEN.exe"
-  'LDPlayerBlock-ldupload'          = "$LD_ROOT\upload\ldupload.exe"
-}
-if ($LD_PACKAGE) { $rules['LDPlayerBlock-bugreport-manager'] = "$LD_PACKAGE\bugreport.exe" }
-foreach ($name in $rules.Keys) {
-  $prog = $rules[$name]
-  if (Test-Path $prog) {
-    if (-not (Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)) {
-      New-NetFirewallRule -DisplayName $name -Direction Outbound -Action Block -Program $prog -Profile Any -Enabled True | Out-Null
-      Log "firewall rule created: $name"
-    }
-  }
-}
-
-# --- 8) in-Android state (only if the emulator is running right now) ---
+# --- 7) in-Android state (only if the emulator is running right now) ---
 $adb = "$LD_ROOT\adb.exe"
 if (Test-Path $adb) {
   $out = (& $adb devices | Out-String)

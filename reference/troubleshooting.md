@@ -16,6 +16,8 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 | Symptom | Cause | Fix |
 |---|---|---|
 | Bloat returns after launch | Launch-time re-download | Launch via `clean-launch.ps1` (75 s watcher) or re-run `reapply-debloat.ps1` |
+| A user app is disabled | An older draft disabled third-party packages | `adb shell pm enable <package>`; current scripts never touch user apps |
+| Promo launcher skins return | Update restored `launcherskin\*` | Re-run `reapply-debloat.ps1`; `-KeepPromoSkins` opts out |
 | Bloat returns after update | Update re-ships its own runtime | Logon task re-applies; run `verify-debloat.ps1` to confirm |
 | Repair tool / installer missing when needed | Sweep vaulted them by design | Restore from vault ([guide/03](guide/03-vault-bloat.md)), repair, then re-run reapply |
 | Missing file after vault | Wrong vault folder | Vault layout mirrors source paths; search `C:\LDPlayer\vault\*\<filename>` |
@@ -26,6 +28,7 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 |---|---|---|
 | Write into `%APPDATA%\XuanZhi9\cache` succeeds | Deny ACE missing/removed | Run `reapply-debloat.ps1` as administrator |
 | Cannot read/change ACL | Not elevated | Run elevated |
+| `Get-ChildItem` on the cache throws "Access denied" | Deny-write ACE makes the provider enumerate differently | Use `cmd /c "dir /b /a \"$cache\""` or the verifier's write probe |
 | Cache path not found | Different vendor folder | Set `$cache` to the actual path in the script |
 
 ## Timestamps / service
@@ -42,7 +45,8 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 |---|---|---|
 | Hosts block duplicated | Manual append without checking the fence marker | Keep exactly one `Begin`/`End` pair |
 | Online repair cannot fetch payloads | Hosts fence blocks LDPlayer CDN | Temporarily remove the marked block, repair, then reapply to restore it |
-| Firewall rule points to a vaulted file | Expected after sweep | Inert; re-appears when file restored |
+| Firewall rule points to a vaulted file | Expected after sweep | Inert; the rule is pre-seeded and activates when the file returns |
+| Fewer than six `LDPlayerBlock-*` rules | Old 1.0.x script created rules after vaulting | Re-copy 1.1.0 scripts and re-run `reapply-debloat.ps1` |
 
 ## VM / guest
 
@@ -56,6 +60,7 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 | `adb devices` empty | ADB debugging OFF in guest | LDPlayer → gear → Other → ADB debugging: ON |
 | ADB off again | Update/fresh instance reset it | Re-enable after every update |
 | HOME resets to LD launcher | Guest re-imaged | Re-run `android-refresh.ps1` |
+| `Lawnchair is HOME` FAIL after installing 12+ | Package is `app.lawnchair`, old script expected `ch.deletescape` | Use 1.1.0 scripts; re-run `android-refresh.ps1` |
 
 ## Verifiers
 

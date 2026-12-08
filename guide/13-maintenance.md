@@ -12,7 +12,7 @@ Use the wrapper instead of the stock shortcut:
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\clean-launch.ps1
 ```
 
-It runs `reapply-debloat.ps1`, launches index 0, then spawns a detached watcher that re-sweeps ~75 seconds later (catching the launch-time ad-feed download).
+It runs `reapply-debloat.ps1`, checks whether an instance is already running, launches index 0 only when needed, then spawns a detached watcher that re-sweeps ~75 seconds later (catching the launch-time ad-feed download). The watcher survives the launcher window; use `-Index N` for another instance.
 
 Optional desktop shortcut target:
 
@@ -28,16 +28,17 @@ Start-Sleep -Seconds 15
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\verify-debloat.ps1
 & 'C:\LDPlayer\LDPlayer9\adb.exe' devices
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\verify-android.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-refresh.ps1 -ListThirdParty
 ```
 
-An update typically resets: the telemetry service to Automatic, the timestamps to now, the ad feed, ADB debugging, and the in-guest HOME. The commands above correct the first four automatically; ADB/HOME need step 12.
+An update typically resets: the telemetry service to Automatic, the timestamps to now, the ad feed, ADB debugging, and the in-guest HOME. The commands above correct the first four automatically; ADB/HOME need step 12. The last line is read-only: it lists third-party packages and their installers without changing anything.
 
 ## What persists vs what is restored
 
 | Persists | Restored by update |
 |---|---|
-| Hosts fence, firewall rules, service start type | Launcher bloat executables |
-| Cache deny-write ACE | Ad feed files, recommendation DB |
+| Hosts fence, firewall rules (pre-seeded), service start type | Launcher bloat executables |
+| Cache deny-write ACE | Ad feed files, recommendation DB, promo skins |
 | Telemetry pins (after reapply) | ADB debugging flag, in-guest HOME |
 | Vault contents | `dnrepairer.exe` / installer stub |
 

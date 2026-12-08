@@ -18,6 +18,8 @@ Get-Content "$LD\vms\leidian0\leidian.vbox" | Select-String 'RAMSize|CPU count'
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1 -Silent
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1 -Instance 0
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1 -KeepPromoSkins
 & 'C:\LDPlayer\LDPlayer9\ldconsole.exe' modify --index 0 --cpu 3
 ```
 
@@ -28,6 +30,7 @@ $cache = Join-Path $env:APPDATA 'XuanZhi9\cache'
 icacls $cache /remove:d Everyone
 icacls $cache /deny 'Everyone:(OI)(CI)W'
 (Get-Acl $cache).Access | Where-Object { $_.AccessControlType -eq 'Deny' }
+cmd /c "dir /b /a `"$cache`""   # Get-ChildItem throws on the deny ACE; cmd lists reliably
 ```
 
 ## Network
@@ -61,7 +64,9 @@ $adb = 'C:\LDPlayer\LDPlayer9\adb.exe'
 & $adb shell pm list packages -d
 & $adb shell settings put global private_dns_mode hostname
 & $adb shell settings put global private_dns_specifier dns.adguard.com
-& $adb shell cmd package set-home-activity ch.deletescape.lawnchair/ch.deletescape.lawnchair.Launcher
+& $adb shell cmd package set-home-activity app.lawnchair/app.lawnchair.LawnchairLauncher
+# legacy Lawnchair 2.x: ch.deletescape.lawnchair/ch.deletescape.lawnchair.Launcher
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-refresh.ps1 -ListThirdParty
 ```
 
 ## Recovery

@@ -1,5 +1,7 @@
 # verify-debloat.ps1 - READ-ONLY audit of the LDPlayer install. Prints PASS/FAIL per item.
 # Exit code = number of FAILs. Works for any LDPlayer version in the usual locations.
+# v1.1.0 - write-probe for the cache seal, cmd-based cache listing (the deny ACE
+#          makes Get-ChildItem throw), and firewall pre-seed checks.
 $LD_ROOT = $null
 foreach ($candidate in @('C:\LDPlayer\LDPlayer9','C:\LDPlayer\LDPlayer12','C:\LDPlayer\LDPlayer5','C:\LDPlayer\LDPlayer4','C:\LDPlayer\LDPlayer9x')) {
   if (Test-Path "$candidate\ldconsole.exe") { $LD_ROOT = $candidate; break }
@@ -40,12 +42,29 @@ $rec = "$LD_ROOT\vms\recommendConfigs"
 $recLeft = if (Test-Path $rec) { Get-ChildItem $rec -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'dynamic-key.xml' } } else { $null }
 Verify 'recommendation/ad DB vaulted'           { -not $recLeft }
 
+$skins = Join-Path $LD_ROOT 'launcherskin'
+$promoSkins = if (Test-Path $skins) { Get-ChildItem $skins -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^default_' } } else { $null }
+Verify 'promo launcher skins vaulted'           { -not $promoSkins }
+
 $cache = $null
 foreach ($cand in @("$env:APPDATA\XuanZhi9\cache","$env:APPDATA\XuanZhi\cache","$env:APPDATA\Letu\cache")) {
   if (Test-Path $cand) { $cache = $cand; break }
 }
-Verify 'ad cache exists and is empty'           { $cache -and -not (Get-ChildItem $cache -Force -ErrorAction SilentlyContinue) }
-Verify 'ad cache sealed (write denied)'         { $cache -and [bool]((Get-Acl $cache).Access | Where-Object { $_.AccessControlType -eq 'Deny' -and $_.IdentityReference -like '*Everyone*' -and $_.FileSystemRights.ToString() -like '*Write*' }) }
+Verify 'ad cache exists and is empty' {
+  if (-not $cache) { return $false }
+  $listing = @(cmd /c "dir /b /a `"$cache`" 2>nul")
+  $entries = @($listing | Where-Object { $_ -and $_ -notmatch 'File Not Found|Access is denied|cannot find' })
+  $entries.Count -eq 0
+}
+Verify 'ad cache sealed (write denied)' {
+  if (-not $cache) { return $false }
+  $probe = Join-Path $cache ('debloat-probe-' + [guid]::NewGuid().ToString('N') + '.tmp')
+  try {
+    [IO.File]::WriteAllText($probe, 'x')
+    Remove-Item $probe -Force -ErrorAction SilentlyContinue
+    return $false
+  } catch { return $true }
+}
 
 $cfgPath = "$LD_ROOT\vms\config\leidians.config"
 if (Test-Path $cfgPath) {
@@ -66,8 +85,9 @@ foreach ($svcName in @('LDPlayerENSvr','LDPlayerENSvc','LDPlayerServiceEN')) {
 }
 
 Verify 'hosts block present'                      { (Get-Content 'C:\Windows\System32\drivers\etc\hosts' -Raw) -match 'LDPlayer-Debloat-Block-Begin' }
-$rules = (Get-NetFirewallRule -DisplayName 'LDPlayerBlock-*' -ErrorAction SilentlyContinue).DisplayName
-Verify 'firewall egress blocks present'           { ($rules | Measure-Object).Count -ge 1 }
+$rules = @((Get-NetFirewallRule -DisplayName 'LDPlayerBlock-*' -ErrorAction SilentlyContinue).DisplayName)
+Verify 'firewall egress blocks pre-seeded'        { $rules.Count -ge 6 }
+Verify 'partner egress rule present'              { $rules -contains 'LDPlayerBlock-ldplayerpartner' }
 
 if ($fails -eq 0) { Report 'RESULT: ALL CHECKS PASSED' } else { Report "RESULT: $fails problem(s) found" }
 exit $fails

@@ -20,17 +20,18 @@ Must be elevated for the firewall/ACL checks to be meaningful.
 - `upload\` telemetry SDK absent; partner log absent
 - `cpi.data` / `ld_launcher` intercept feed absent
 - `recommendConfigs` holds only `dynamic-key.xml`
-- Ad cache exists, empty, and deny-write sealed
+- Promo `launcherskin\*` absent; `default_*` retained
+- Ad cache exists, empty, and deny-write sealed (verified with a real write probe)
 - `reportPCInfoTime`, `adLoadtime`, `nextCheckupdateTime` pinned
 - `RAMSize="3072"` in the VM definition
 - Telemetry service disabled
-- Marked hosts fence present; at least one `LDPlayerBlock-*` rule enabled
+- Marked hosts fence present; at least six `LDPlayerBlock-*` rules pre-seeded, including the partner rule
 
 ## Expected output
 
 ```text
 LDPlayer: C:\LDPlayer\LDPlayer9
-version: 9.5.45.0
+version: 9.5.48.0
 [PASS] ldplayerpartner.exe absent
 [PASS] dnrepairer.exe absent
 [PASS] ad cache sealed (write denied)

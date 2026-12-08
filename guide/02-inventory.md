@@ -45,7 +45,26 @@ $bloat = @('ldplayerpartner.exe','ldplayerpartner2.exe','bugreport.exe','dnrepai
 foreach ($b in $bloat) { '{0,-26} {1}' -f $b, (Test-Path "$LD\$b") }
 Get-ChildItem "$LD" -Filter 'LDPlayer_*.exe' | Select-Object Name, Length
 Get-ChildItem "$LD\vms\recommendConfigs" -Force -ErrorAction SilentlyContinue | Select-Object Name, Length
+Get-ChildItem "$LD\launcherskin" -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -notmatch '^default_' } | Select-Object Name, Length
 ```
+
+## Third-party app inventory (Android side)
+
+```powershell
+$adb = 'C:\LDPlayer\LDPlayer9\adb.exe'
+& $adb devices
+& $adb shell pm list packages -3
+& $adb shell pm list packages -d
+```
+
+To see who installed a package (LDPlayer's APK installer is `com.android.coreservice`; the same installer handles your own apps):
+
+```powershell
+& $adb shell dumpsys package <package> | Select-String 'installerPackageName'
+```
+
+The shipped `android-refresh.ps1 -ListThirdParty` prints the whole third-party list with installers in one read-only pass. Record it before applying [12](12-android.md).
 
 ## Network baseline
 

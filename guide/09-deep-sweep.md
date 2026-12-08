@@ -12,8 +12,9 @@ Remove the second telemetry stack, the app-store intercept feed, and the recomme
 | `ldmutiplayer\bugreport.exe` | Reporter beside the multi-instance manager |
 | `Documents\XuanZhi9\Applications\ld_launcher\`, `cpi.data`, `appInfo.txt`, hex-named fetch stamps | LD-store redirect / ad-slot map |
 | `LDPlayer9\vms\recommendConfigs\dir_*.dir`, `package_configs_1005*` | Game recommendation DB with ad placements |
+| `LDPlayer9\launcherskin\*` except `default_*` | Promotional launcher skins (7.2 MB on 9.5.48.0) |
 
-`dynamic-key.xml` is kept — it holds smart-keymap data.
+`dynamic-key.xml` is kept — it holds smart-keymap data. `GEternal\` is **not** swept on LDPlayer 9: on 9.5.48.0 it contains a `.record` keymap, unlike the LD14 build where it is a promo skin.
 
 ## Apply (part of the master script)
 
@@ -21,7 +22,7 @@ Remove the second telemetry stack, the app-store intercept feed, and the recomme
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1
 ```
 
-Log lines: `vaulted: ...\upload`, `vaulted: ...\ld_launcher`, `vaulted: ...\recommendConfigs\dir_kmps.dir`, etc.
+Log lines: `vaulted: ...\upload`, `vaulted: ...\ld_launcher`, `vaulted: ...\recommendConfigs\dir_kmps.dir`, `vaulted: ...\launcherskin\h1.jpg`, etc. Pass `-KeepPromoSkins` to leave the launcher-skin set alone.
 
 ## Verify
 
@@ -32,6 +33,8 @@ Test-Path "$LD\ldmutiplayer\bugreport.exe"              # False
 $rec = "$LD\vms\recommendConfigs"
 Get-ChildItem $rec -Force -ErrorAction SilentlyContinue |
   Where-Object { $_.Name -ne 'dynamic-key.xml' }         # no output
+Get-ChildItem "$LD\launcherskin" -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -notmatch '^default_' }         # no output
 $app = Join-Path $env:USERPROFILE 'Documents\XuanZhi9\Applications'
 Test-Path "$app\cpi.data"                               # False
 Test-Path "$app\ld_launcher"                            # False

@@ -43,13 +43,13 @@ $rules = @{
   'LDPlayerBlock-ldupload'          = "$LD\upload\ldupload.exe"
 }
 foreach ($name in $rules.Keys) {
-  if ((Test-Path $rules[$name]) -and -not (Get-NetFirewallRule -DisplayName $name -EA SilentlyContinue)) {
+  if (-not (Get-NetFirewallRule -DisplayName $name -EA SilentlyContinue)) {
     New-NetFirewallRule -DisplayName $name -Direction Outbound -Action Block -Program $rules[$name] -Profile Any -Enabled True | Out-Null
   }
 }
 ```
 
-Rules are created only for executables that exist; they re-apply automatically after an update restores the same path.
+Rules are pre-seeded before the vault step, even when the target file is absent. Windows accepts a rule for a missing `-Program` path; the rule is inert until an update restores the file, at which point egress is already fenced. This closes the 1.0.x ordering gap where the sweep removed the binaries before their rules could be created.
 
 ## Verify
 

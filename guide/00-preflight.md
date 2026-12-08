@@ -4,6 +4,8 @@
 
 Establish a known-good install path, elevation, and a restorable baseline before touching anything.
 
+**Target:** LDPlayer 9.x on Windows 10/11 · **Field pass:** 9.5.48.0 (v1.1.0)
+
 ## 1. Resolve the install root
 
 ```powershell

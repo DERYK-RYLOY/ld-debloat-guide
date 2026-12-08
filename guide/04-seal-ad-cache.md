@@ -33,17 +33,21 @@ icacls $cache /deny 'Everyone:(OI)(CI)W' 2>&1 | Out-Null
 
 ```powershell
 $cache = Join-Path $env:APPDATA 'XuanZhi9\cache'
-(Get-ChildItem $cache -Force | Measure-Object).Count          # 0
+cmd /c "dir /b /a `"$cache`""                                  # no entries
 (Get-Acl $cache).Access |
   Where-Object { $_.AccessControlType -eq 'Deny' -and $_.FileSystemRights -match 'Write' } |
   Select-Object IdentityReference, FileSystemRights, IsInherited
 ```
+
+`Get-ChildItem` can throw on this folder because of the deny ACE; `cmd /c dir` lists it reliably. The verifier uses a real write probe instead of trusting either listing.
 
 Write test (must fail):
 
 ```powershell
 [IO.File]::WriteAllText((Join-Path $cache 'probe.txt'),'x')   # UnauthorizedAccessException
 ```
+
+If the write succeeds, the seal is missing: re-run as administrator with the 1.1.0 script. `verify-debloat.ps1` performs this probe and removes the file if the test unexpectedly succeeds.
 
 ## Failure modes
 
