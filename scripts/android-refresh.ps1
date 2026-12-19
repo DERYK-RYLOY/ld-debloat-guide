@@ -1,5 +1,6 @@
 # android-refresh.ps1 - Re-applies the INSIDE-ANDROID debloat over ADB. Idempotent.
 # Requires: the emulator running, and its "ADB debugging" switch ON (Other tab).
+# v1.2.0 - auto-targets emulator-* when a physical device is also attached (ANDROID_SERIAL).
 # v1.1.0 - supports Lawnchair 12+ (app.lawnchair), inventories third-party apps without touching them,
 #          and deduplicates package matches.
 # -ListThirdParty : print third-party packages with their installer, then exit (read-only).
@@ -14,6 +15,12 @@ if (-not $LD_ROOT) {
   if ($hit) { $LD_ROOT = $hit.FullName }
 }
 $adb = "$LD_ROOT\adb.exe"
+# With a phone and the emulator both attached, adb refuses every command without -s.
+# Pin the emulator serial once so every call in this script targets the guest.
+if (-not $env:ANDROID_SERIAL) {
+  $devList = (& $adb devices | Out-String)
+  if ($devList -match '(emulator-\d+)\s+device') { $env:ANDROID_SERIAL = $Matches[1] }
+}
 $log = 'C:\LDPlayer\android-refresh-log.txt'
 function Log($m){ $l = "$(Get-Date -f 'yyyy-MM-dd HH:mm:ss')  $m"; Add-Content $log $l; Write-Host $l }
 

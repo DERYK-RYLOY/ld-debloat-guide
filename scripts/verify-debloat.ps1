@@ -1,5 +1,6 @@
 # verify-debloat.ps1 - READ-ONLY audit of the LDPlayer install. Prints PASS/FAIL per item.
 # Exit code = number of FAILs. Works for any LDPlayer version in the usual locations.
+# v1.2.0 - adds the IP-range egress rule check; field pass on LDPlayer 9.5.50.0.
 # v1.1.0 - write-probe for the cache seal, cmd-based cache listing (the deny ACE
 #          makes Get-ChildItem throw), and firewall pre-seed checks.
 $LD_ROOT = $null
@@ -86,8 +87,9 @@ foreach ($svcName in @('LDPlayerENSvr','LDPlayerENSvc','LDPlayerServiceEN')) {
 
 Verify 'hosts block present'                      { (Get-Content 'C:\Windows\System32\drivers\etc\hosts' -Raw) -match 'LDPlayer-Debloat-Block-Begin' }
 $rules = @((Get-NetFirewallRule -DisplayName 'LDPlayerBlock-*' -ErrorAction SilentlyContinue).DisplayName)
-Verify 'firewall egress blocks pre-seeded'        { $rules.Count -ge 6 }
+Verify 'firewall egress blocks pre-seeded'        { $rules.Count -ge 7 }
 Verify 'partner egress rule present'              { $rules -contains 'LDPlayerBlock-ldplayerpartner' }
+Verify 'IP-range egress rule present'             { $rules -contains 'LDPlayerBlock-ip-ranges' }
 
 if ($fails -eq 0) { Report 'RESULT: ALL CHECKS PASSED' } else { Report "RESULT: $fails problem(s) found" }
 exit $fails

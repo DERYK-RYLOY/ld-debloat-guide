@@ -9,14 +9,18 @@ Make the debloat a standing invariant rather than a one-time pass. LDPlayer upda
 ```powershell
 $a = New-ScheduledTaskAction -Execute 'powershell.exe' `
   -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\LDPlayer\reapply-debloat.ps1 -Silent'
-$t = New-ScheduledTaskTrigger -AtLogOn
+$t1 = New-ScheduledTaskTrigger -AtLogOn
+$t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) `
+  -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)
 $p = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -RunLevel Highest -LogonType Interactive
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-  -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -Hidden
-Register-ScheduledTask -TaskName 'LDPlayerDebloatEnforce' -Action $a -Trigger $t -Principal $p -Settings $s -Force
+  -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -Hidden -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName 'LDPlayerDebloatEnforce' -Action $a -Trigger @($t1,$t2) -Principal $p -Settings $s -Force
 ```
 
 `-Silent` is supported by the shipped `reapply-debloat.ps1`; it writes to `C:\LDPlayer\reapply-log.txt` without opening a console.
+
+Two triggers: AtLogOn covers boot, and the 30-minute repetition covers runtime drift. LDPlayer rewrites `nextCheckupdateTime` while the guest is running; the repetition re-pins it without waiting for the next boot. When the emulator is attached, the task also runs `android-core.ps1` so the Google-free guest state is re-asserted.
 
 ## Prove it
 

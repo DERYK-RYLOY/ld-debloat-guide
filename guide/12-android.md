@@ -2,7 +2,7 @@
 
 ## Objective
 
-Set Lawnchair as the guest HOME app and disable LD's own launcher/app-store over ADB. Third-party apps are inventoried only and never touched. This lives inside `data.vmdk`; it is independent of the Windows-side sweep. Aurora Store, Magisk and root are out of scope.
+Set Lawnchair as the guest HOME app and disable LD's own launcher/app-store over ADB. Third-party apps are inventoried only and never touched. This lives inside `data.vmdk`; it is independent of the Windows-side sweep. Aurora Store, Magisk and root are out of scope. For the Google-free core (uninstall the Google stack, Chrome engine-only, Cromite as the browser, AOSP extras off), continue with [23 — Core Android sweep](23-core-android.md).
 
 ## 1. Expose ADB
 

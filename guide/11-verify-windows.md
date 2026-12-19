@@ -25,13 +25,13 @@ Must be elevated for the firewall/ACL checks to be meaningful.
 - `reportPCInfoTime`, `adLoadtime`, `nextCheckupdateTime` pinned
 - `RAMSize="3072"` in the VM definition
 - Telemetry service disabled
-- Marked hosts fence present; at least six `LDPlayerBlock-*` rules pre-seeded, including the partner rule
+- Marked hosts fence present; at least seven `LDPlayerBlock-*` rules pre-seeded, including the partner rule and `LDPlayerBlock-ip-ranges` (21 checks total)
 
 ## Expected output
 
 ```text
 LDPlayer: C:\LDPlayer\LDPlayer9
-version: 9.5.48.0
+version: 9.5.50.0
 [PASS] ldplayerpartner.exe absent
 [PASS] dnrepairer.exe absent
 [PASS] ad cache sealed (write denied)

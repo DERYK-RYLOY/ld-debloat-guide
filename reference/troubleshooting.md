@@ -46,7 +46,7 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 | Hosts block duplicated | Manual append without checking the fence marker | Keep exactly one `Begin`/`End` pair |
 | Online repair cannot fetch payloads | Hosts fence blocks LDPlayer CDN | Temporarily remove the marked block, repair, then reapply to restore it |
 | Firewall rule points to a vaulted file | Expected after sweep | Inert; the rule is pre-seeded and activates when the file returns |
-| Fewer than six `LDPlayerBlock-*` rules | Old 1.0.x script created rules after vaulting | Re-copy 1.1.0 scripts and re-run `reapply-debloat.ps1` |
+| Fewer than seven `LDPlayerBlock-*` rules, or no `LDPlayerBlock-ip-ranges` | Old script or skipped network layer | Re-copy 1.2.0 scripts and re-run `reapply-debloat.ps1` |
 
 ## VM / guest
 
@@ -60,7 +60,11 @@ Failure → cause → exact fix. Applies to the Windows-side sweep, the schedule
 | `adb devices` empty | ADB debugging OFF in guest | LDPlayer → gear → Other → ADB debugging: ON |
 | ADB off again | Update/fresh instance reset it | Re-enable after every update |
 | HOME resets to LD launcher | Guest re-imaged | Re-run `android-refresh.ps1` |
-| `Lawnchair is HOME` FAIL after installing 12+ | Package is `app.lawnchair`, old script expected `ch.deletescape` | Use 1.1.0 scripts; re-run `android-refresh.ps1` |
+| `Lawnchair is HOME` FAIL after installing 12+ | Package is `app.lawnchair`, old script expected `ch.deletescape` | Use 1.2.0 scripts; re-run `android-refresh.ps1` |
+| `more than one device/emulator` over ADB | Phone and emulator both attached | Scripts auto-select `emulator-*`; for manual adb set `$env:ANDROID_SERIAL = 'emulator-5554'` |
+| `SecurityException: Shell cannot change component state` | Component disable needs root | `adb root`, then `pm disable --user 0 <component>` |
+| `DELETE_FAILED_DEVICE_POLICY_MANAGER` on GMS | GMS is a registered device admin | Disable first (`pm disable-user --user 0 com.google.android.gms`), then uninstall again; the script does both |
+| `INSTALL_FAILED_OLDER_SDK` on Cromite | APK declares API 29+, guest is Android 9 (API 28) | Install Cromite 137.0.7151.104 x86_64 (`sdkVersion 26`) |
 
 ## Verifiers
 

@@ -8,7 +8,7 @@ A command-driven playbook for turning a stock LDPlayer 9 install into a lean, fa
 
 **Target:** LDPlayer 9.x on Windows 10/11 · **Method:** vault, never delete · **Enforcement:** logon task + launch-time sweep · **Verification:** `verify-debloat.ps1` + `verify-android.ps1`.
 
-**Current release:** `v1.1.0` - field pass on LDPlayer **9.5.48.0** (see [CHANGELOG](CHANGELOG.md), [field report](docs/field-report-9.5.48.md)).
+**Current release:** `v1.2.0` - field pass on LDPlayer **9.5.50.0** (see [CHANGELOG](CHANGELOG.md), [field report](docs/field-report-9.5.50.md)).
 
 ## What this playbook covers
 
@@ -17,18 +17,18 @@ A command-driven playbook for turning a stock LDPlayer 9 install into a lean, fa
 3. **Persistence** - hidden logon task and launch-time watcher ([10](guide/10-enforce-logon.md), [13](guide/13-maintenance.md))
 4. **Capability** - performance profiling, renderer/GPU selection, storage I/O, ABI/GMS compatibility, input, network, per-title profiles ([14](guide/14-performance-baseline.md) → [21](guide/21-per-title-profiles.md))
 5. **Verification** - read-only audits and A/B measurement ([11](guide/11-verify-windows.md), [12](guide/12-android.md), [22](guide/22-benchmark-and-verify.md))
+6. **Core Android** - Google-free guest, Chrome reduced to its WebView engine, Cromite as the only browser, AOSP extras off ([23](guide/23-core-android.md))
 
-## What changed in v1.1.0
+## What changed in v1.2.0
 
-This release is the result of a full field pass on a real 9.5.48.0 install, including a cold boot and a post-launch watcher cycle.
+This release is the result of a full field pass on a real 9.5.50.0 install with a physical phone attached over ADB alongside the emulator.
 
-- **Firewall rules are pre-seeded before vaulting.** Previously the sweep vaulted the partner/reporter binaries first, so their egress rules could never be created. Rules are now written for every known target even while the file is absent; an update that restores a binary is fenced immediately.
-- **The cache verifier now proves the seal.** It attempts a real write probe instead of trusting `Get-ChildItem` (which throws on the deny ACE) and uses `cmd /c dir` for the emptiness check.
-- **Lawnchair 12+ is supported.** Current builds use `app.lawnchair`; the old verifier only knew `ch.deletescape.lawnchair`. Both are accepted and the correct HOME activity is set.
-- **Third-party apps are inventory-only.** Field correction: two packages installed by `com.android.coreservice` (`nvc.*` and `com.spaceship.screen.textcopy`) were initially disabled, but they were the user's own active tools. Both were re-enabled. The playbook now never disables user-installed apps; `-ListThirdParty` prints a read-only inventory with installers for manual review.
-- **Promo launcher skins are vaulted.** `launcherskin\*` except `default_*` is moved to the vault; `-KeepPromoSkins` opts out.
-- **Clean launch is safe to double-click.** `clean-launch.ps1` now detects an already-running instance and only sweeps.
-- **Duplicate disable bug fixed.** `launcher3` and `ldmnq` both matched `com.ldmnq.launcher3`; the package is now disabled once.
+- **Google-free guest.** `android-core.ps1` uninstalls the 15-package Google stack for user 0, uninstalls the LD data apps, and disables 23 AOSP extras. Zero Google packages remain visible.
+- **Chrome keeps only the WebView engine.** Chrome 124 is the only WebView provider on this build; the package is retained, its `Main` and `IntentDispatcher` components are disabled, and Cromite 137 x64 becomes the only browser.
+- **Extended network fence.** The hosts block grows from 10 to 41 LD ad/telemetry entries and is updated in place; a new `LDPlayerBlock-ip-ranges` firewall rule covers the CDN/telemetry ranges.
+- **Multi-device ADB.** All guest scripts pin `ANDROID_SERIAL=emulator-*` when a phone is also attached.
+- **Component state needs root.** `android-core.ps1` runs `adb root` and uses `pm disable --user 0 <component>`; GMS is disabled before its uninstall to clear the device-admin hold.
+- **Pins stay pinned.** `LDPlayerDebloatEnforce` now has an AtLogOn trigger plus a 30-minute repetition trigger, and `reapply-debloat.ps1` re-runs the core sweep whenever the emulator is attached.
 
 ## Steps
 
@@ -57,17 +57,19 @@ This release is the result of a full field pass on a real 9.5.48.0 install, incl
 | **20** | [Network & DNS](guide/20-network-and-dns.md) | ad-blocking without breaking apps |
 | **21** | [Per-title profiles](guide/21-per-title-profiles.md) | game recipes |
 | **22** | [Benchmark & verify](guide/22-benchmark-and-verify.md) | A/B measurement |
+| **23** | [Core Android sweep](guide/23-core-android.md) | Google-free guest, Cromite, Chrome engine-only, AOSP extras off |
 
 ## Field-verified baseline
 
-The 1.1.0 pass was run on `LDPlayer 9.5.48.0` with one instance (index 0, Android 9, x86_64) and a cold reboot between sweeps. Both verifiers returned exit code 0 after the 75-second post-launch watcher:
+The 1.2.0 pass was run on `LDPlayer 9.5.50.0` with one instance (index 0, Android 9, x86_64), a physical phone attached over ADB, and a post-launch re-sweep. Both verifiers returned exit code 0:
 
 ```text
-verify-debloat.ps1   -> RESULT: ALL CHECKS PASSED   (exit 0)
+verify-debloat.ps1   -> RESULT: ALL CHECKS PASSED   (exit 0, 21 checks)
 verify-android.ps1   -> RESULT: ALL ANDROID CHECKS PASSED   (exit 0)
+guest                -> 66 packages: 41 enabled, 25 disabled, 2 third-party, 0 Google
 ```
 
-Details, discovered edge cases and vault contents are in the [field report](docs/field-report-9.5.48.md).
+Details, discovered edge cases and vault contents are in the [field report](docs/field-report-9.5.50.md).
 
 ## Reference
 
@@ -82,5 +84,6 @@ Details, discovered edge cases and vault contents are in the [field report](docs
 5. **Application layer only.** No Windows servicing, Defender changes, or power-plan edits. One fenced hosts block and named firewall rules are the only host changes.
 6. **Compatibility, not anti-cheat.** Device-identity work targets apps/games that misclassify emulators (typically offline/single-player titles). It is not for defeating competitive anti-cheat or integrity checks; respect each title's terms.
 7. **User apps are sovereign.** The playbook disables LD-owned packages only. Third-party packages are inventoried read-only and never disabled automatically.
+8. **Chrome keeps only the engine.** On LD9 Chrome is the sole WebView provider. The package is retained; its launcher and link-handler components are disabled, and Cromite is the browser.
 
 MIT - see `LICENSE`.

@@ -21,6 +21,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1 -Instance 0
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\reapply-debloat.ps1 -KeepPromoSkins
 & 'C:\LDPlayer\LDPlayer9\ldconsole.exe' modify --index 0 --cpu 3
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-core.ps1
 ```
 
 ## Cache + ACL
@@ -67,6 +68,17 @@ $adb = 'C:\LDPlayer\LDPlayer9\adb.exe'
 & $adb shell cmd package set-home-activity app.lawnchair/app.lawnchair.LawnchairLauncher
 # legacy Lawnchair 2.x: ch.deletescape.lawnchair/ch.deletescape.lawnchair.Launcher
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-refresh.ps1 -ListThirdParty
+
+# core sweep: root needed for component state
+$env:ANDROID_SERIAL = 'emulator-5554'
+& $adb root; & $adb wait-for-device
+& $adb shell pm disable --user 0 com.android.chrome/com.google.android.apps.chrome.Main
+& $adb shell pm disable --user 0 com.android.chrome/com.google.android.apps.chrome.IntentDispatcher
+& $adb shell pm disable-user --user 0 com.google.android.gms
+& $adb shell pm uninstall --user 0 com.google.android.gms
+& $adb shell pm uninstall --user 0 com.android.vending
+& $adb shell dumpsys webviewupdate | Select-String 'Current WebView package'
+& $adb shell pm list packages | Select-String 'google'
 ```
 
 ## Recovery
@@ -75,6 +87,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-refresh.
 $v = (Get-ChildItem 'C:\LDPlayer\vault' -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 Copy-Item "$v\LDPlayer9\dnrepairer.exe" 'C:\LDPlayer\LDPlayer9\dnrepairer.exe'
 Copy-Item "$v\LDPlayer9\LDPlayer_<build>.exe" 'C:\LDPlayer\LDPlayer9\'
+```
+
+Guest rollback (packages uninstalled for user 0 only):
+
+```powershell
+& $adb shell cmd package install-existing com.google.android.gms
+& $adb shell pm enable --user 0 com.android.chrome/com.google.android.apps.chrome.Main
+& $adb shell pm enable --user 0 com.android.chrome/com.google.android.apps.chrome.IntentDispatcher
+& $adb shell pm enable --user 0 com.android.bluetooth
 ```
 
 ## Rollback of network blocks

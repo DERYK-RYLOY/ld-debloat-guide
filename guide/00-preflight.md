@@ -4,7 +4,7 @@
 
 Establish a known-good install path, elevation, and a restorable baseline before touching anything.
 
-**Target:** LDPlayer 9.x on Windows 10/11 · **Field pass:** 9.5.48.0 (v1.1.0)
+**Target:** LDPlayer 9.x on Windows 10/11 · **Field pass:** 9.5.50.0 (v1.2.0)
 
 ## 1. Resolve the install root
 
@@ -14,7 +14,7 @@ Test-Path "$LD\ldconsole.exe"   # must print True
 Test-Path "$LD\dnplayer.exe"    # must print True
 ```
 
-All five scripts auto-detect this folder. If detection fails, set `$LD_ROOT` at the top of the script rather than changing its logic.
+All six scripts auto-detect this folder. If detection fails, set `$LD_ROOT` at the top of the script rather than changing its logic.
 
 ## 2. Confirm elevation
 

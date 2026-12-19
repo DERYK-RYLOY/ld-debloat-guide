@@ -2,6 +2,39 @@
 
 All notable changes to the LDPlayer 9 debloat playbook. The format follows Keep a Changelog; versions use `MAJOR.MINOR.PATCH`.
 
+## 1.2.0 - 2026-12-18
+
+Field pass on LDPlayer 9.5.50.0 (Windows 10 19045, one Android 9 x86_64 instance, physical itel A665L attached over ADB alongside the emulator). Adds the Google-free Android core and hardens the network fence.
+
+### Added
+
+- **`android-core.ps1`** - deep guest sweep: uninstalls the 15-package Google stack for user 0, disables the Chrome browser surface (`Main`, `IntentDispatcher`) while keeping the package as the WebView engine, disables 23 AOSP extras, uninstalls the LD data apps, and installs Cromite as the only link handler.
+- **`guide/23-core-android.md`** - full walkthrough, manual equivalents, rollback.
+- **Extended hosts fence** - 41 LD ad/telemetry entries (was 10), updated in place by `reapply-debloat.ps1` via the marked block.
+- **`LDPlayerBlock-ip-ranges`** firewall rule for the CDN/telemetry ranges the domains resolve to.
+- **30-minute repetition trigger** on `LDPlayerDebloatEnforce` in addition to AtLogOn; LDPlayer rewrites `nextCheckupdateTime` while running.
+- **`reapply-debloat.ps1` invokes `android-core.ps1`** whenever the emulator is attached, so the logon task and launch watcher enforce the deep guest state.
+- **Field report** at `docs/field-report-9.5.50.md`.
+
+### Fixed
+
+- **Multi-device ADB.** With a phone and the emulator both attached, plain `adb shell` failed with `more than one device/emulator`. `android-refresh.ps1`, `verify-android.ps1` and `android-core.ps1` now set `ANDROID_SERIAL=emulator-*` when no serial is set.
+- **Chrome component state needs root.** `pm disable-user` on a component returns `SecurityException` as shell (and silently sets `default`). `android-core.ps1` runs `adb root` and uses `pm disable --user 0 <component>`.
+- **GMS device-admin hold.** `pm uninstall --user 0 com.google.android.gms` fails with `DELETE_FAILED_DEVICE_POLICY_MANAGER`. The script disables GMS first, then the uninstall succeeds.
+- **Cromite build compatibility.** Current Cromite (141, 153) declares `sdkVersion 29` and will not install on Android 9. The playbook pins **Cromite 137.0.7151.104** x86_64 (`sdkVersion 26`).
+
+### Changed
+
+- `verify-debloat.ps1` adds the IP-range rule check (21 checks total) and requires at least seven `LDPlayerBlock-*` rules (seven program rules plus the IP-range rule exist on the reference run).
+- `verify-android.ps1` and `android-refresh.ps1` auto-select the emulator serial.
+- `guide/01-install-toolkit.md` deploys six scripts (adds `android-core.ps1`).
+- `guide/08-network-blocks.md` and `reference/commands.md` document the extended fence and IP rule.
+- `guide/10-enforce-logon.md` registers the task with an AtLogOn trigger plus a 30-minute repetition trigger.
+
+### Vault notes
+
+The reference run moved 837.6 MB across two folders: `after-20261218-142149` (836.4 MB, dominated by `LDPlayer_0900055000.exe` at 810.6 MB and `dnrepairer.exe` at 44.0 MB) and `after-20261218-142422` (1.2 MB, launch-time repopulation). The guest ended with 66 packages: 41 enabled, 25 disabled, 2 third-party (`app.lawnchair`, `org.cromite.cromite`), zero visible Google packages.
+
 ## 1.1.0 - 2026-12-08
 
 Field pass on LDPlayer 9.5.48.0 (Windows 10/11, one Android 9 x86_64 instance). The emulator was debloated, rebooted, relaunched through the watcher, and audited twice.

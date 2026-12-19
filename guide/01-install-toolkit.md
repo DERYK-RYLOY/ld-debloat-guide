@@ -2,7 +2,7 @@
 
 ## Objective
 
-Place the five scripts where the guide, the verifiers, and the scheduled task expect them.
+Place the six scripts where the guide, the verifiers, and the scheduled task expect them.
 
 ## Files
 
@@ -11,6 +11,7 @@ Place the five scripts where the guide, the verifiers, and the scheduled task ex
 | `reapply-debloat.ps1` | Master re-fixer; idempotent; `-Silent` for scheduled use |
 | `clean-launch.ps1` | Debloat → launch → delayed re-sweep |
 | `android-refresh.ps1` | In-guest re-apply over ADB |
+| `android-core.ps1` | Deep guest sweep: Google-free, Cromite, Chrome engine-only ([23](23-core-android.md)) |
 | `verify-debloat.ps1` | Read-only Windows-side audit |
 | `verify-android.ps1` | Read-only Android-side audit |
 
@@ -21,11 +22,12 @@ New-Item -ItemType Directory -Force -Path 'C:\LDPlayer' | Out-Null
 Copy-Item '.\scripts\reapply-debloat.ps1' 'C:\LDPlayer\reapply-debloat.ps1' -Force
 Copy-Item '.\scripts\clean-launch.ps1'    'C:\LDPlayer\clean-launch.ps1' -Force
 Copy-Item '.\scripts\android-refresh.ps1' 'C:\LDPlayer\android-refresh.ps1' -Force
+Copy-Item '.\scripts\android-core.ps1'    'C:\LDPlayer\android-core.ps1' -Force
 Copy-Item '.\scripts\verify-debloat.ps1'  'C:\LDPlayer\verify-debloat.ps1' -Force
 Copy-Item '.\scripts\verify-android.ps1'  'C:\LDPlayer\verify-android.ps1' -Force
 ```
 
-Run this from the repository root (where `scripts\` lives). Overwriting an older copy is expected and safe. The 1.1.0 scripts are field-verified on 9.5.48.0; re-copy after every guide update.
+Run this from the repository root (where `scripts\` lives). Overwriting an older copy is expected and safe. The 1.2.0 scripts are field-verified on 9.5.50.0; re-copy after every guide update.
 
 ## Syntax-check before first run
 
@@ -37,7 +39,7 @@ Get-ChildItem 'C:\LDPlayer\*.ps1' | ForEach-Object {
 }
 ```
 
-All five must print `OK`.
+All six must print `OK`.
 
 ## Verify detection
 

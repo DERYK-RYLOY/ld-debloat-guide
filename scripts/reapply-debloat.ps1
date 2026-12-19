@@ -1,7 +1,7 @@
 # reapply-debloat.ps1 - Re-applies the LDPlayer debloat. Safe to run any number of times.
-# v1.1.0 - field pass on LDPlayer 9.5.48.0.
-#   Firewall rules are pre-seeded before vaulting, promo launcher skins are swept,
-#   and modern Lawnchair packaging is handled by android-refresh.ps1.
+# v1.2.0 - field pass on LDPlayer 9.5.50.0.
+#   Extended hosts fence (LD ad/telemetry endpoints), IP-range egress rule,
+#   pre-seeded program rules before vaulting, promo launcher skins swept.
 # Works for any LDPlayer version installed at the usual locations. Self-elevates to admin.
 # Everything it moves goes into C:\LDPlayer\vault. Nothing is deleted.
 # If auto-detection fails, set $LD_ROOT by hand (the folder that contains ldconsole.exe).
@@ -47,7 +47,7 @@ if (-not $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   exit
 }
 
-Log '=== reapply-debloat start (v1.1.0) ==='
+Log '=== reapply-debloat start (v1.2.0) ==='
 
 # --- 0) egress rules: PRE-SEEDED before vaulting ---
 # Rules are created even when the target file is absent. A later update that
@@ -69,6 +69,25 @@ foreach ($name in $rules.Keys) {
     } catch {
       Log "firewall rule $name failed: $($_.Exception.Message)"
     }
+  }
+}
+
+# IP-range egress rule for the CDN/telemetry ranges the domains resolve to.
+$ipRule = 'LDPlayerBlock-ip-ranges'
+if (-not (Get-NetFirewallRule -DisplayName $ipRule -ErrorAction SilentlyContinue)) {
+  try {
+    New-NetFirewallRule -DisplayName $ipRule -Direction Outbound -Action Block `
+      -RemoteAddress @(
+        '79.133.177.0-79.133.177.255',
+        '163.181.56.0-163.181.56.255',
+        '163.181.92.0-163.181.92.255',
+        '47.74.196.235','47.74.196.239',
+        '139.224.223.140','106.14.57.193',
+        '139.196.27.122','106.15.125.201'
+      ) -Profile Any -Enabled True | Out-Null
+    Log "firewall rule pre-seeded: $ipRule"
+  } catch {
+    Log "firewall rule $ipRule failed: $($_.Exception.Message)"
   }
 }
 
@@ -200,29 +219,68 @@ foreach ($svcName in @('LDPlayerENSvr','LDPlayerENSvc','LDPlayerServiceEN')) {
   } catch { Log "$svcName not found (ok)" }
 }
 
-# --- 6) hosts block: ensure present ---
+# --- 6) hosts block: ensure present and current ---
 $hostsPath = 'C:\Windows\System32\drivers\etc\hosts'
 $hostsRaw  = Get-Content $hostsPath -Raw
-if ($hostsRaw -notmatch 'LDPlayer-Debloat-Block-Begin') {
-  $block = @'
-
-# LDPlayer-Debloat-Block-Begin (LDPlayer ad/telemetry endpoints)
-0.0.0.0 ldrescdn.com
-0.0.0.0 res.ldrescdn.com
-0.0.0.0 img.ldrescdn.com
-0.0.0.0 tj.ldmnq.com
-0.0.0.0 ad.ldmnq.com
-0.0.0.0 ads.ldplayer.net
-0.0.0.0 report.ldmnq.com
-0.0.0.0 alog.ldmnq.com
-0.0.0.0 data.ldplayer.net
-0.0.0.0 res.ldplayer.net
-# LDPlayer-Debloat-Block-End
-'@
-  [System.IO.File]::AppendAllText($hostsPath, $block, (New-Object System.Text.ASCIIEncoding))
+$blockLines = @(
+  '# LDPlayer-Debloat-Block-Begin (LDPlayer ad/telemetry endpoints)'
+  '0.0.0.0 ldrescdn.com'
+  '0.0.0.0 res.ldrescdn.com'
+  '0.0.0.0 img.ldrescdn.com'
+  '0.0.0.0 tj.ldmnq.com'
+  '0.0.0.0 ad.ldmnq.com'
+  '0.0.0.0 ads.ldplayer.net'
+  '0.0.0.0 report.ldmnq.com'
+  '0.0.0.0 alog.ldmnq.com'
+  '0.0.0.0 data.ldplayer.net'
+  '0.0.0.0 res.ldplayer.net'
+  '0.0.0.0 apiid.ldmnq.com'
+  '0.0.0.0 apien.ldmnq.com'
+  '0.0.0.0 adabdapi.ldmnq.com'
+  '0.0.0.0 appstore.ldmnq.com'
+  '0.0.0.0 ldcdn.ldmnq.com'
+  '0.0.0.0 storeen.ldmnq.com'
+  '0.0.0.0 usersdk.ldmnq.com'
+  '0.0.0.0 middledata.ldmnq.com'
+  '0.0.0.0 middledata.ldplayer.net'
+  '0.0.0.0 en.ldplayer.net'
+  '0.0.0.0 ad.ldplayer.net'
+  '0.0.0.0 advertise.ldplayer.net'
+  '0.0.0.0 advertise.ldplayer.net.a.lahuashanbx.com'
+  '0.0.0.0 encdn.ldplayer.com'
+  '0.0.0.0 encdn.ldmnq.com'
+  '0.0.0.0 encdn.ldmnq.com.w.alikunlun.com'
+  '0.0.0.0 api.ld-space.com'
+  '0.0.0.0 hmma.baidu.com'
+  '0.0.0.0 openrcv.baidu.com'
+  '0.0.0.0 android.bugly.qq.com'
+  '0.0.0.0 ins-o9iydzqn.ias.tencent-cloud.net'
+  '0.0.0.0 netease-publish-gdlgphs.w.alikunlun.com'
+  '0.0.0.0 lden.oss-ap-southeast-1.aliyuncs.com'
+  '0.0.0.0 p-sgsg00.kxcdn.com'
+  '0.0.0.0 d19przo9d3f9zk.cloudfront.net'
+  '0.0.0.0 d330if318qxsm2.cloudfront.net'
+  '0.0.0.0 d3p6x1jquzbe0c.cloudfront.net'
+  '0.0.0.0 dldgmpfyeblzc.cloudfront.net'
+  '0.0.0.0 dn2sifz9m7tkk.cloudfront.net'
+  '0.0.0.0 de2pmm85odupd.cloudfront.net'
+  '0.0.0.0 dkf29paj6y8sk.cloudfront.net'
+  '# LDPlayer-Debloat-Block-End'
+)
+$blockText = ($blockLines -join "`r`n")
+$pattern = '(?s)# LDPlayer-Debloat-Block-Begin.*?# LDPlayer-Debloat-Block-End'
+if ($hostsRaw -match $pattern) {
+  $updated = [regex]::Replace($hostsRaw, $pattern, { param($m) $blockText })
+  if ($updated -ne $hostsRaw) {
+    [System.IO.File]::WriteAllText($hostsPath, $updated, (New-Object System.Text.ASCIIEncoding))
+    ipconfig /flushdns 2>&1 | Out-Null
+    Log 'hosts block updated + dns cache flushed'
+  } else { Log 'hosts block already current' }
+} else {
+  [System.IO.File]::AppendAllText($hostsPath, "`r`n$blockText`r`n", (New-Object System.Text.ASCIIEncoding))
   ipconfig /flushdns 2>&1 | Out-Null
   Log 'hosts block applied + dns cache flushed'
-} else { Log 'hosts block already present' }
+}
 
 # --- 7) in-Android state (only if the emulator is running right now) ---
 $adb = "$LD_ROOT\adb.exe"
@@ -231,6 +289,8 @@ if (Test-Path $adb) {
   if ($out -match 'emulator-\d+\s+device') {
     Log 'adb: device attached - re-applying in-Android debloat'
     & 'C:\LDPlayer\android-refresh.ps1' | ForEach-Object { Log "  android: $_" }
+    $core = 'C:\LDPlayer\android-core.ps1'
+    if (Test-Path $core) { & $core | ForEach-Object { Log "  core: $_" } }
   } else { Log 'adb: emulator not attached (Android state persists in its data image)' }
 }
 

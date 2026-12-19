@@ -28,10 +28,11 @@ Start-Sleep -Seconds 15
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\verify-debloat.ps1
 & 'C:\LDPlayer\LDPlayer9\adb.exe' devices
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\verify-android.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-core.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LDPlayer\android-refresh.ps1 -ListThirdParty
 ```
 
-An update typically resets: the telemetry service to Automatic, the timestamps to now, the ad feed, ADB debugging, and the in-guest HOME. The commands above correct the first four automatically; ADB/HOME need step 12. The last line is read-only: it lists third-party packages and their installers without changing anything.
+An update typically resets: the telemetry service to Automatic, the timestamps to now, the ad feed, ADB debugging, and the in-guest HOME. The commands above correct the first four automatically; ADB/HOME need step 12. `android-core.ps1` re-asserts the Google-free guest state (Google stack, Chrome components, AOSP extras, Cromite). The last line is read-only: it lists third-party packages and their installers without changing anything.
 
 ## What persists vs what is restored
 

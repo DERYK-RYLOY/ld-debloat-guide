@@ -1,5 +1,6 @@
 # verify-android.ps1 - READ-ONLY Android-side audit over ADB. Run while the emulator is up.
 # Prints PASS/FAIL per item. Exit code = number of FAILs.
+# v1.2.0 - auto-targets emulator-* when a physical device is also attached (ANDROID_SERIAL).
 # v1.1.0 - Lawnchair 12+ (app.lawnchair) and observed promo-package checks.
 $LD_ROOT = $null
 foreach ($candidate in @('C:\LDPlayer\LDPlayer9','C:\LDPlayer\LDPlayer12','C:\LDPlayer\LDPlayer5','C:\LDPlayer\LDPlayer4','C:\LDPlayer\LDPlayer9x')) {
@@ -10,6 +11,11 @@ if (-not $LD_ROOT) {
   if ($hit) { $LD_ROOT = $hit.FullName }
 }
 $adb = "$LD_ROOT\adb.exe"
+# With a phone and the emulator both attached, adb refuses every command without -s.
+if (-not $env:ANDROID_SERIAL) {
+  $devList = (& $adb devices | Out-String)
+  if ($devList -match '(emulator-\d+)\s+device') { $env:ANDROID_SERIAL = $Matches[1] }
+}
 $fails = 0
 function Report($l){ Write-Host $l }
 function Verify($name, [scriptblock]$test){
